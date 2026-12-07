@@ -1,0 +1,27 @@
+```gitignore
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+**/dist/
+.next/
+**/.next/
+out/
+
+# Environment variables (never push local passwords)
+.env
+**/.env
+.env.local
+**/.env*.local
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Coverage & test artifacts
+coverage/
+**/coverage/

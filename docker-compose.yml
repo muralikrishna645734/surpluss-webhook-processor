@@ -1,0 +1,68 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: surpluss
+      POSTGRES_PASSWORD: surpluss_password
+      POSTGRES_DB: webhooks_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U surpluss -d webhooks_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://surpluss:surpluss_password@postgres:5432/webhooks_db?schema=public
+      PORT: 3000
+      MAX_ATTEMPTS: 3
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker-1:
+    build: ./backend
+    command: ["npm", "run", "start:worker"]
+    environment:
+      DATABASE_URL: postgresql://surpluss:surpluss_password@postgres:5432/webhooks_db?schema=public
+      WORKER_ID: worker-1
+      LEASE_SECONDS: 15
+      POLL_INTERVAL_MS: 300
+      BASE_BACKOFF_MS: 1000
+    depends_on:
+      api:
+        condition: service_started
+
+  worker-2:
+    build: ./backend
+    command: ["npm", "run", "start:worker"]
+    environment:
+      DATABASE_URL: postgresql://surpluss:surpluss_password@postgres:5432/webhooks_db?schema=public
+      WORKER_ID: worker-2
+      LEASE_SECONDS: 15
+      POLL_INTERVAL_MS: 300
+      BASE_BACKOFF_MS: 1000
+    depends_on:
+      api:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3000
+    ports:
+      - "3001:3001"
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  pgdata:
