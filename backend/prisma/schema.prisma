@@ -1,0 +1,74 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EventStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum AttemptResult {
+  SUCCESS
+  FAILED
+}
+
+model WebhookEvent {
+  eventId     String           @id @map("event_id")
+  type        String
+  payload     Json
+  status      EventStatus      @default(PENDING)
+  attemptCount Int             @default(0) @map("attempt_count")
+  maxAttempts Int              @default(3) @map("max_attempts")
+  nextRunAt   DateTime         @default(now()) @map("next_run_at")
+  lockedUntil DateTime?        @map("locked_until")
+  lockedBy    String?          @map("locked_by")
+  lastError   String?          @map("last_error")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  attempts       AttemptHistory[]
+  processedOrder ProcessedOrder?
+
+  @@index([status, nextRunAt])
+  @@index([status, lockedUntil])
+  @@map("webhook_events")
+}
+
+model ProcessedOrder {
+  orderId     String   @map("order_id")
+  eventId     String   @unique @map("event_id")
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  event WebhookEvent @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+
+  @@id([orderId, eventId])
+  @@map("processed_orders")
+}
+
+model AttemptHistory {
+  id            String        @id @default(uuid())
+  eventId       String        @map("event_id")
+  attemptNumber Int           @map("attempt_number")
+  workerId      String        @map("worker_id")
+  startedAt     DateTime      @map("started_at")
+  finishedAt    DateTime      @map("finished_at")
+  result        AttemptResult
+  errorMessage  String?       @map("error_message")
+
+  event WebhookEvent @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+
+  @@index([eventId, attemptNumber])
+  @@map("attempt_history")
+}
